@@ -1,19 +1,44 @@
 {
+  "id": "./",
   "name": "QuestLog | O Oráculo",
   "short_name": "Oráculo",
-  "description": "Motor inteligente de recomendações para filmes, séries, jogos e livros.",
-  "start_url": "./index.html",
+  "description": "Motor inteligente de recomendações para filmes, séries, jogos e livros — sozinho ou a dois.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "start_url": "./index.html?source=pwa",
   "scope": "./",
   "display": "standalone",
-  "orientation": "portrait-primary",
-  "background_color": "#0b0d13",
-  "theme_color": "#0b0d13",
+  "orientation": "any",
+  "background_color": "#0f1230",
+  "theme_color": "#0f1230",
+  "categories": ["entertainment", "lifestyle", "books"],
+  "prefer_related_applications": false,
   "icons": [
     {
       "src": "./icon.svg",
       "sizes": "any",
       "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Consultar o Oráculo",
+      "short_name": "Oráculo",
+      "description": "Sortear uma nova recomendação",
+      "url": "./index.html#oracle"
+    },
+    {
+      "name": "Meus Salvos",
+      "short_name": "Salvos",
+      "description": "Abrir o Grimório com os títulos aceitos",
+      "url": "./index.html#grimoire"
+    },
+    {
+      "name": "Comunidade",
+      "short_name": "Comunidade",
+      "description": "Ver as descobertas da comunidade",
+      "url": "./index.html#community"
     }
   ]
 }
