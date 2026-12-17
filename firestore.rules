@@ -1,39 +1,14 @@
 rules_version = '2';
-// Regras de Segurança do Firestore para o QuestLog | O Oráculo
-// Cole em: Console do Firebase > Firestore Database > Regras > Publicar
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Perfil (gostos e títulos ocultados): só o próprio dono lê e escreve
     match /users/{uid} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
-
-    // Itens do Grimório (aparecem na Comunidade)
     match /quests/{questId} {
-      // Qualquer pessoa pode ver a Comunidade
       allow read: if true;
-
-      // Criar: só logado, e só em seu próprio nome
-      allow create: if request.auth != null
-        && request.resource.data.uid == request.auth.uid
-        && request.resource.data.title is string
-        && request.resource.data.title.size() <= 300
-        && (!('review' in request.resource.data) || request.resource.data.review.size() <= 500);
-
-      // Dono pode editar (sem trocar o dono) e apagar
-      allow update: if request.auth != null
-        && resource.data.uid == request.auth.uid
-        && request.resource.data.uid == resource.data.uid
-        && (!('review' in request.resource.data) || request.resource.data.review.size() <= 500);
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
-
-      // Outras pessoas só podem curtir/descurtir (mexer em "likes" com o próprio uid)
-      allow update: if request.auth != null
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes'])
-        && request.resource.data.likes.toSet().difference(resource.data.likes.toSet())
-             .union(resource.data.likes.toSet().difference(request.resource.data.likes.toSet()))
-             .hasOnly([request.auth.uid]);
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if request.auth != null && resource.data.uid == request.auth.uid;
+      allow update: if request.auth != null && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes']);
     }
   }
 }

@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#1a1f4a"/>
+      <stop offset="1" stop-color="#0b0d26"/>
+    </linearGradient>
+    <linearGradient id="card" x1="0" y1="0" x2="0.4" y2="1">
+      <stop offset="0" stop-color="#2a3274"/>
+      <stop offset="1" stop-color="#141842"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.46" r="0.5">
+      <stop offset="0" stop-color="#e9b949" stop-opacity="0.32"/>
+      <stop offset="1" stop-color="#e9b949" stop-opacity="0"/>
+    </radialGradient>
+    <mask id="crescent">
+      <rect x="0" y="0" width="512" height="512" fill="#fff"/>
+      <circle cx="278" cy="218" r="44" fill="#000"/>
+    </mask>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <circle cx="256" cy="246" r="230" fill="url(#glow)"/>
+  <circle cx="96" cy="110" r="3" fill="#ffffff" opacity="0.7"/>
+  <circle cx="420" cy="92" r="2.5" fill="#f5d27a" opacity="0.9"/>
+  <circle cx="430" cy="400" r="3" fill="#ffffff" opacity="0.5"/>
+  <circle cx="80" cy="390" r="2.5" fill="#f5d27a" opacity="0.7"/>
+  <g transform="rotate(-8 256 256)">
+    <rect x="164" y="102" width="184" height="306" rx="22" fill="url(#card)" stroke="#e9b949" stroke-width="9"/>
+    <rect x="182" y="120" width="148" height="270" rx="12" fill="none" stroke="#e9b949" stroke-opacity="0.55" stroke-width="3"/>
+    <circle cx="256" cy="232" r="50" fill="#e9b949" mask="url(#crescent)"/>
+    <path d="M300 300 L307 318 L325 325 L307 332 L300 350 L293 332 L275 325 L293 318 Z" fill="#f5d27a"/>
+    <path d="M214 296 L217 304 L225 307 L217 310 L214 318 L211 310 L203 307 L211 304 Z" fill="#f5d27a" opacity="0.8"/>
+  </g>
+</svg>

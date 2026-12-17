@@ -15,14 +15,26 @@
     <meta name="apple-mobile-web-app-title" content="Oráculo">
     <link rel="manifest" href="manifest.json">
     <link rel="icon" type="image/svg+xml" href="icon.svg">
-    <link rel="apple-touch-icon" href="icon.svg">
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
+    <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png">
 
     <!-- Compartilhamento (WhatsApp, Telegram, redes) -->
+    <!-- Troque "og-image.jpg" pelo endereço completo depois de publicar,
+         ex.: https://seusite.com/og-image.jpg (o WhatsApp exige o endereço completo) -->
     <meta property="og:type" content="website">
     <meta property="og:locale" content="pt_BR">
+    <meta property="og:site_name" content="QuestLog">
     <meta property="og:title" content="QuestLog | O Oráculo">
-    <meta property="og:description" content="Deixe o Oráculo decidir o seu próximo filme, série, jogo ou livro.">
-    <meta name="twitter:card" content="summary">
+    <meta property="og:description" content="O Oráculo tira uma carta e escolhe seu próximo filme, série, jogo ou livro.">
+    <meta property="og:image" content="og-image.jpg">
+    <meta property="og:image:type" content="image/jpeg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Três cartas de tarô douradas e o texto: Qual vai ser hoje?">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="QuestLog | O Oráculo">
+    <meta name="twitter:description" content="O Oráculo tira uma carta e escolhe seu próximo filme, série, jogo ou livro.">
+    <meta name="twitter:image" content="og-image.jpg">
 
     <!-- Conexões antecipadas: reduzem a latência das primeiras requisições -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -194,6 +206,18 @@
                         <button type="button" class="stream-chip" data-provider="1899" onclick="toggleProviderFilter(1899, this)">Max</button>
                         <button type="button" class="stream-chip" data-provider="307" onclick="toggleProviderFilter(307, this)">Globoplay</button>
                         <button type="button" class="stream-chip" data-provider="350" onclick="toggleProviderFilter(350, this)">Apple TV+</button>
+                    </div>
+                </div>
+
+                <!-- 4. Plataformas (Jogos) -->
+                <div class="control-block" id="platformFilterBlock" role="group" aria-labelledby="lbl-platform" style="display: none;">
+                    <span class="control-label" id="lbl-platform"><span class="step-num">4</span> Onde você joga <em class="optional-tag">opcional</em></span>
+                    <div class="streaming-chips">
+                        <button type="button" class="stream-chip" data-platform="1" onclick="togglePlatformFilter('1', this)"><i class="fa-brands fa-windows" aria-hidden="true"></i> PC</button>
+                        <button type="button" class="stream-chip" data-platform="2" onclick="togglePlatformFilter('2', this)"><i class="fa-brands fa-playstation" aria-hidden="true"></i> PlayStation</button>
+                        <button type="button" class="stream-chip" data-platform="3" onclick="togglePlatformFilter('3', this)"><i class="fa-brands fa-xbox" aria-hidden="true"></i> Xbox</button>
+                        <button type="button" class="stream-chip" data-platform="7" onclick="togglePlatformFilter('7', this)"><i class="fa-solid fa-gamepad" aria-hidden="true"></i> Nintendo</button>
+                        <button type="button" class="stream-chip" data-platform="4,8" onclick="togglePlatformFilter('4,8', this)"><i class="fa-solid fa-mobile-screen" aria-hidden="true"></i> Celular</button>
                     </div>
                 </div>
 
@@ -381,7 +405,7 @@
     <script type="module">
         import { initializeApp } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-app.js";
         import {
-            getFirestore, collection, addDoc, setDoc, getDoc, getDocs,
+            getFirestore, initializeFirestore, collection, addDoc, setDoc, getDoc, getDocs,
             query, where, doc, deleteDoc, updateDoc, orderBy, limit,
             arrayUnion, arrayRemove
         } from "https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore.js";
@@ -399,7 +423,7 @@
         };
 
         const app = initializeApp(firebaseConfig);
-        window.db = getFirestore(app);
+        window.db = initializeFirestore(app, { ignoreUndefinedProperties: true });
         window.auth = getAuth(app);
         window.auth.languageCode = "pt-BR";
         window.provider = new GoogleAuthProvider();

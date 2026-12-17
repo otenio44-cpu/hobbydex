@@ -9,7 +9,7 @@
    Ao publicar uma versão nova, troque VERSION para forçar a atualização.
    ========================================================================== */
 
-const VERSION = "v4";
+const VERSION = "v5";
 const SHELL_CACHE = `questlog-shell-${VERSION}`;
 const RUNTIME_CACHE = `questlog-runtime-${VERSION}`;
 const IMAGE_CACHE = `questlog-images-${VERSION}`;
@@ -23,7 +23,10 @@ const APP_SHELL = [
     "./script.js",
     "./enhance.js",
     "./manifest.json",
-    "./icon.svg"
+    "./icon.svg",
+    "./icons/icon-192.png",
+    "./icons/icon-512.png",
+    "./icons/apple-touch-icon.png"
 ];
 
 // Hosts de arquivos estáticos que podem ser guardados com segurança

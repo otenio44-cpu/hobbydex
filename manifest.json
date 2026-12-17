@@ -11,9 +11,31 @@
   "orientation": "any",
   "background_color": "#0f1230",
   "theme_color": "#0f1230",
-  "categories": ["entertainment", "lifestyle", "books"],
+  "categories": [
+    "entertainment",
+    "lifestyle",
+    "books"
+  ],
   "prefer_related_applications": false,
   "icons": [
+    {
+      "src": "./icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "./icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
     {
       "src": "./icon.svg",
       "sizes": "any",
@@ -26,19 +48,40 @@
       "name": "Consultar o Oráculo",
       "short_name": "Oráculo",
       "description": "Sortear uma nova recomendação",
-      "url": "./index.html#oracle"
+      "url": "./index.html#oracle",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Meus Salvos",
       "short_name": "Salvos",
       "description": "Abrir o Grimório com os títulos aceitos",
-      "url": "./index.html#grimoire"
+      "url": "./index.html#grimoire",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     },
     {
       "name": "Comunidade",
       "short_name": "Comunidade",
       "description": "Ver as descobertas da comunidade",
-      "url": "./index.html#community"
+      "url": "./index.html#community",
+      "icons": [
+        {
+          "src": "./icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
     }
   ]
 }

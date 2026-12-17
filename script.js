@@ -159,6 +159,7 @@ const state = {
     duoMoods: { A: "fun", B: "tense" },
     duration: "any",
     providers: new Set(),
+    platforms: new Set(),            // plataformas de jogo (ids "pai" do RAWG)
 
     current: null,                   // revelação exibida
     history: [],                     // revelações desta sessão
@@ -198,6 +199,7 @@ function esc(value) {
 
 /** Só aceita URLs http(s) — bloqueia "javascript:" e similares */
 function safeUrl(url) {
+    if (!url || typeof url !== "string") return "";
     try {
         const u = new URL(url, location.href);
         return u.protocol === "https:" || u.protocol === "http:" ? u.href.replace(/^http:/, "https:") : "";
@@ -368,6 +370,7 @@ function buildContext() {
         duo: state.duo,
         duration: state.duration,
         providers: [...state.providers],
+        platforms: [...state.platforms],
         exclude: excludedKeys()
     };
 }
@@ -475,7 +478,8 @@ async function pickGame(ctx) {
         ordering,
         metacritic: params.metacritic || (ordering === "-metacritic" ? "70,100" : undefined),
         genres: params.genres,
-        tags: params.tags
+        tags: params.tags,
+        parent_platforms: ctx.platforms.length ? ctx.platforms.join(",") : undefined
     };
 
     const fitsDuration = (g) => {
@@ -583,11 +587,7 @@ async function buildTmdbReveal(type, id) {
         videos[0];
 
     const br = d["watch/providers"]?.results?.[CONFIG.REGION];
-    const providers = (br?.flatrate || []).slice(0, 6).map((p) => ({
-        name: p.provider_name,
-        logo: `https://image.tmdb.org/t/p/w92${p.logo_path}`
-    }));
-    const providerNote = providers.length ? "" : (br?.rent || br?.buy) ? "Disponível para alugar ou comprar" : "";
+    const where = tmdbProviderLinks(br, d.title || d.name);
 
     const year = (d.release_date || d.first_air_date || "").slice(0, 4);
     const extra = type === "movie"
@@ -606,8 +606,9 @@ async function buildTmdbReveal(type, id) {
         rating: d.vote_average ? d.vote_average.toFixed(1) : "",
         extra,
         genres: (d.genres || []).slice(0, 2).map((g) => g.name),
-        providers,
-        providerNote,
+        providers: where.list,
+        providerNote: where.note,
+        providerNoteUrl: where.noteUrl,
         trailer: trailer
             ? { kind: "youtube", id: trailer.key }
             : { kind: "link", url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${d.title || d.name} trailer`)}`, label: "Buscar trailer" }
@@ -620,7 +621,7 @@ async function buildGameReveal(id) {
         rawg(`/games/${id}/movies`).catch(() => null)
     ]);
     const clip = movies?.results?.[0]?.data;
-    const stores = (d.stores || []).map((s) => s.store?.name).filter(Boolean).slice(0, 4);
+    const stores = await rawgStoreLinks(d.id, d.stores);
     const platforms = (d.parent_platforms || []).map((p) => p.platform?.name).filter(Boolean);
 
     return {
@@ -636,8 +637,8 @@ async function buildGameReveal(id) {
         rating: d.metacritic ? `${d.metacritic} Metacritic` : d.rating ? `${d.rating.toFixed(1)}/5` : "",
         extra: d.playtime ? `~${d.playtime}h de jogo` : "",
         genres: platforms.slice(0, 3),
-        providers: [],
-        providerNote: stores.length ? `Lojas: ${stores.join(", ")}` : "",
+        providers: stores,
+        providerNote: "",
         trailer: clip?.max || clip?.["480"]
             ? { kind: "video", src: clip.max || clip["480"] }
             : { kind: "link", url: `https://www.youtube.com/results?search_query=${encodeURIComponent(`${d.name} trailer`)}`, label: "Buscar trailer" }
@@ -670,6 +671,73 @@ async function buildBookReveal(id) {
             ? { kind: "link", url: v.previewLink || v.infoLink, label: "Ver no Google Books", icon: "fa-solid fa-book-open" }
             : null
     };
+}
+
+
+/* ==========================================================================
+   Onde assistir / onde comprar — links clicáveis
+   A API do TMDB não fornece o link direto do título em cada streaming, então
+   abrimos a busca do próprio serviço já com o nome preenchido. Para serviços
+   sem busca conhecida, usamos a página "onde assistir" do TMDB.
+   ========================================================================== */
+const PROVIDER_SEARCH = {
+    8:    (q) => `https://www.netflix.com/search?q=${q}`,
+    9:    (q) => `https://www.primevideo.com/search?phrase=${q}`,
+    119:  (q) => `https://www.primevideo.com/search?phrase=${q}`,
+    337:  (q) => `https://www.disneyplus.com/pt-br/search?q=${q}`,
+    384:  (q) => `https://play.max.com/search?q=${q}`,
+    1899: (q) => `https://play.max.com/search?q=${q}`,
+    307:  (q) => `https://globoplay.globo.com/busca/?q=${q}`,
+    2:    (q) => `https://tv.apple.com/br/search?term=${q}`,
+    350:  (q) => `https://tv.apple.com/br/search?term=${q}`,
+    283:  (q) => `https://www.crunchyroll.com/pt-br/search?q=${q}`,
+    3:    (q) => `https://play.google.com/store/search?q=${q}&c=movies`
+};
+
+function tmdbProviderLinks(br, title) {
+    const q = encodeURIComponent(title || "");
+    const fallback = safeUrl(br?.link || "");
+    const list = (br?.flatrate || []).slice(0, 6).map((p) => ({
+        name: p.provider_name,
+        logo: `https://image.tmdb.org/t/p/w92${p.logo_path}`,
+        url: PROVIDER_SEARCH[p.provider_id] ? PROVIDER_SEARCH[p.provider_id](q) : fallback
+    }));
+    const note = list.length ? "" : (br?.rent || br?.buy) ? "Disponível para alugar ou comprar" : "";
+    return { list, note, noteUrl: note ? fallback : "" };
+}
+
+async function rawgStoreLinks(id, storesFromDetail) {
+    try {
+        const res = await rawg(`/games/${id}/stores`);
+        const names = new Map((storesFromDetail || []).map((s) => [s.store?.id, s.store?.name]));
+        return (res.results || [])
+            .map((s) => ({ name: names.get(s.store_id) || "Loja", url: safeUrl(s.url) }))
+            .filter((s) => s.url)
+            .slice(0, 5);
+    } catch (_) {
+        return [];
+    }
+}
+
+function providersInnerHtml(list, { note = "", noteUrl = "" } = {}) {
+    if (list.length) {
+        return list.map((p) => {
+            const url = safeUrl(p.url);
+            if (p.logo) {
+                const img = `<img class="provider-logo" src="${esc(safeUrl(p.logo))}" alt="${esc(p.name)}" loading="lazy">`;
+                return url
+                    ? `<a class="provider-link" href="${esc(url)}" target="_blank" rel="noopener noreferrer" title="Abrir no ${esc(p.name)}" aria-label="Abrir no ${esc(p.name)}">${img}</a>`
+                    : img;
+            }
+            return url
+                ? `<a class="store-chip" href="${esc(url)}" target="_blank" rel="noopener noreferrer">${esc(p.name)} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>`
+                : `<span class="store-chip">${esc(p.name)}</span>`;
+        }).join("");
+    }
+    if (!note) return "";
+    return noteUrl
+        ? `<a class="store-chip" href="${esc(noteUrl)}" target="_blank" rel="noopener noreferrer">${esc(note)} <i class="fa-solid fa-arrow-up-right-from-square" aria-hidden="true"></i></a>`
+        : `<small class="text-muted">${esc(note)}</small>`;
 }
 
 /* ==========================================================================
@@ -738,6 +806,8 @@ function selectOracleMedia(type, el) {
     setActiveIn($(".media-selector"), el || $(`.media-btn[data-type="${type}"]`));
     const streaming = $("#streamingFilterBlock");
     if (streaming) streaming.style.display = type === "movie" || type === "tv" ? "" : "none";
+    const platforms = $("#platformFilterBlock");
+    if (platforms) platforms.style.display = type === "game" ? "" : "none";
     saveUiState();
 }
 
@@ -775,6 +845,14 @@ function toggleProviderFilter(id, el) {
     saveUiState();
 }
 
+function togglePlatformFilter(id, el) {
+    id = String(id);
+    if (state.platforms.has(id)) state.platforms.delete(id);
+    else state.platforms.add(id);
+    el?.classList.toggle("active", state.platforms.has(id));
+    saveUiState();
+}
+
 function setDuoMode(on) {
     state.duo = !!on;
     $("#btnModeSolo")?.classList.toggle("active", !state.duo);
@@ -796,7 +874,8 @@ function updateInvokeLabel() {
 function saveUiState() {
     writeLS(LS_KEYS.ui, {
         media: state.media, mood: state.mood, duo: state.duo,
-        duoMoods: state.duoMoods, duration: state.duration, providers: [...state.providers]
+        duoMoods: state.duoMoods, duration: state.duration, providers: [...state.providers],
+        platforms: [...state.platforms]
     });
 }
 
@@ -819,6 +898,10 @@ function restoreUiState() {
     (ui.providers || []).forEach((id) => {
         state.providers.add(Number(id));
         $(`.stream-chip[data-provider="${id}"]`)?.classList.add("active");
+    });
+    (ui.platforms || []).forEach((id) => {
+        state.platforms.add(String(id));
+        $(`.stream-chip[data-platform="${id}"]`)?.classList.add("active");
     });
     setDuoMode(!!ui.duo);
 }
@@ -891,10 +974,11 @@ function showReveal(r, { addToHistory = false, scroll = false } = {}) {
     }
 
     const saved = isSaved(r.key);
-    const providers = r.providers.length
-        ? `<div class="reveal-providers"><span>Onde assistir:</span>${r.providers.map((p) =>
-            `<img class="provider-logo" src="${esc(safeUrl(p.logo))}" alt="${esc(p.name)}" title="${esc(p.name)}" loading="lazy">`).join("")}</div>`
-        : r.providerNote ? `<div class="reveal-providers"><span>${esc(r.providerNote)}</span></div>` : "";
+    const whereInner = providersInnerHtml(r.providers || [], { note: r.providerNote, noteUrl: r.providerNoteUrl });
+    const whereLabel = r.mediaType === "game" ? "Onde comprar:" : "Onde assistir:";
+    const providers = whereInner
+        ? `<div class="reveal-providers">${(r.providers || []).length ? `<span>${whereLabel}</span>` : ""}${whereInner}</div>`
+        : "";
 
     const stage = $("#oracleStage");
     stage.innerHTML = `
@@ -939,7 +1023,8 @@ function showReveal(r, { addToHistory = false, scroll = false } = {}) {
 
 function renderNoResult(ctx) {
     const tips = [];
-    if (ctx.providers.length) tips.push(`<button type="button" class="btn-reroll" data-act="clear-providers"><i class="fa-solid fa-filter-circle-xmark"></i> Tentar sem filtro de streaming</button>`);
+    if (ctx.media === "game" && ctx.platforms.length) tips.push(`<button type="button" class="btn-reroll" data-act="clear-platforms"><i class="fa-solid fa-filter-circle-xmark"></i> Tentar em todas as plataformas</button>`);
+    if ((ctx.media === "movie" || ctx.media === "tv") && ctx.providers.length) tips.push(`<button type="button" class="btn-reroll" data-act="clear-providers"><i class="fa-solid fa-filter-circle-xmark"></i> Tentar sem filtro de streaming</button>`);
     if (ctx.duration !== "any") tips.push(`<button type="button" class="btn-reroll" data-act="clear-duration"><i class="fa-solid fa-clock"></i> Tentar com tempo livre</button>`);
     if (ctx.moods.includes("profile") && !hasPrefsFor(ctx.media)) tips.push(`<button type="button" class="btn-reroll" data-act="open-profile"><i class="fa-solid fa-sliders"></i> Escolher meus gêneros</button>`);
 
@@ -1031,9 +1116,8 @@ async function acceptCurrent() {
             setTimeout(() => showToast("Dica: entre com o Google para guardar na nuvem e aparecer na Comunidade.", "info", 4500), 1200);
         }
     } catch (err) {
-        console.error(err);
         if (btn) btn.disabled = false;
-        showToast("Não consegui salvar agora. Tente de novo.", "error");
+        showToast(fsMessage(err, "Não consegui salvar agora. Tente de novo."), "error", 9000);
     }
 }
 
@@ -1138,7 +1222,7 @@ async function persistIgnoredAndPrefs() {
                 updatedAt: Date.now()
             }, { merge: true });
         } catch (err) {
-            console.warn("[Oráculo] Falha ao salvar perfil na nuvem:", err);
+            showToast(fsMessage(err, "Não consegui salvar seu perfil na nuvem."), "error", 9000);
         }
     }
 }
@@ -1156,6 +1240,29 @@ function afterItemsChanged(announce, rerender = true) {
 
 function firstName(name) {
     return (name || "").trim().split(/\s+/)[0] || "";
+}
+
+
+/* ==========================================================================
+   Erros do Firestore em português, com a causa e como resolver
+   ========================================================================== */
+function fsMessage(err, fallback) {
+    const code = String(err?.code || "").replace(/^firestore\//, "");
+    const msg = String(err?.message || "");
+    console.error(`[Oráculo] Firestore (${code || "sem código"}):`, err);
+    if (code === "permission-denied" || /insufficient permissions/i.test(msg))
+        return "Firestore recusou o acesso (permission-denied). Publique as regras do arquivo firestore.rules em Firebase > Firestore Database > Regras.";
+    if (code === "failed-precondition" && /index/i.test(msg))
+        return "O Firestore pede um índice. Abra o console do navegador (F12) e clique no link do erro para criá-lo.";
+    if (code === "not-found" || /database .* does not exist/i.test(msg))
+        return "O banco Firestore não existe neste projeto. Crie em Firebase > Firestore Database > Criar banco de dados.";
+    if (code === "unauthenticated")
+        return "Sua sessão expirou. Saia e entre de novo.";
+    if (code === "unavailable")
+        return "Sem conexão com o Firestore. Verifique a internet.";
+    if (code === "invalid-argument")
+        return `Dado inválido enviado ao Firestore: ${msg.slice(0, 140)}`;
+    return `${fallback}${code ? ` (código: ${code})` : ""}`;
 }
 
 /* ==========================================================================
@@ -1247,8 +1354,7 @@ async function onLogin(user) {
 
         showToast(`Bem-vindo(a), ${firstName(user.displayName) || "explorador(a)"}!${migrated ? ` ${migrated} item(ns) do aparelho foram para a nuvem.` : ""}`, "success");
     } catch (err) {
-        console.error("[Oráculo] Erro ao carregar dados da nuvem:", err);
-        showToast("Entrei, mas não consegui carregar seus dados da nuvem.", "error");
+        showToast(fsMessage(err, "Entrei, mas não consegui carregar seus dados da nuvem."), "error", 9000);
     }
 
     afterItemsChanged(false);
@@ -1381,7 +1487,7 @@ function setupGrimoireEvents() {
                 await updateItem(item.id, { status: done ? "Finalizado" : "pending" });
                 renderGrimoire();
                 if (done) { celebrate(); showToast(`“${item.title}” concluído! 🏆`, "success"); }
-            } catch (err) { showToast("Não consegui atualizar o status.", "error"); }
+            } catch (err) { showToast(fsMessage(err, "Não consegui atualizar o status."), "error", 9000); }
         } else if (act === "details") {
             openDetails(item);
         } else if (act === "share") {
@@ -1389,7 +1495,7 @@ function setupGrimoireEvents() {
         } else if (act === "delete") {
             if (!confirm(`Remover “${item.title}” do Grimório?`)) return;
             try { await removeItem(item.id); showToast("Removido do Grimório.", "info"); }
-            catch (err) { showToast("Não consegui remover agora.", "error"); }
+            catch (err) { showToast(fsMessage(err, "Não consegui remover agora."), "error", 9000); }
         }
     });
 
@@ -1397,7 +1503,7 @@ function setupGrimoireEvents() {
         if (e.target.dataset.act !== "rating") return;
         const id = e.target.closest(".card")?.dataset.id;
         try { await updateItem(id, { rating: Number(e.target.value) }); showToast("Nota salva ⭐", "success", 1600); }
-        catch (err) { showToast("Não consegui salvar a nota.", "error"); }
+        catch (err) { showToast(fsMessage(err, "Não consegui salvar a nota."), "error", 9000); }
     });
 
     const saveReview = async (textarea) => {
@@ -1406,7 +1512,7 @@ function setupGrimoireEvents() {
         const value = textarea.value.trim().slice(0, 500);
         if (!item || item.review === value) return;
         try { await updateItem(id, { review: value }); }
-        catch (err) { showToast("Não consegui salvar a resenha.", "error"); }
+        catch (err) { showToast(fsMessage(err, "Não consegui salvar a resenha."), "error", 9000); }
     };
     list.addEventListener("input", (e) => {
         if (e.target.dataset.act !== "review") return;
@@ -1465,24 +1571,29 @@ async function openDetails(item, { readonly = false } = {}) {
             await removeItem(item.id);
             closeDetails();
             showToast("Removido do Grimório.", "info");
-        } catch (err) { showToast("Não consegui remover agora.", "error"); }
+        } catch (err) { showToast(fsMessage(err, "Não consegui remover agora."), "error", 9000); }
     };
 
     modal.style.display = "flex";
 
-    // Onde assistir (atualizado na hora, para filmes e séries)
-    if ((item.mediaType === "movie" || item.mediaType === "tv") && keyIsSet(CONFIG.TMDB_KEY)) {
-        try {
+    // Onde assistir / onde comprar (consultado na hora, com links clicáveis)
+    const stillOpen = () => modal.style.display !== "none" && $("#cineTitle").textContent === item.title;
+    try {
+        if ((item.mediaType === "movie" || item.mediaType === "tv") && keyIsSet(CONFIG.TMDB_KEY) && item.apiId) {
             const data = await tmdb(`/${item.mediaType}/${item.apiId}/watch/providers`);
-            const br = data.results?.[CONFIG.REGION];
-            const list = br?.flatrate || [];
-            if (modal.style.display !== "none" && $("#cineTitle").textContent === item.title) {
-                $("#cineProviders").innerHTML = list.length
-                    ? list.slice(0, 6).map((p) => `<img class="provider-logo" src="https://image.tmdb.org/t/p/w92${esc(p.logo_path)}" alt="${esc(p.provider_name)}" title="${esc(p.provider_name)}">`).join("")
-                    : `<small class="text-muted">${br?.rent || br?.buy ? "Disponível para alugar ou comprar" : "Sem streaming no Brasil no momento"}</small>`;
+            const where = tmdbProviderLinks(data.results?.[CONFIG.REGION], item.title);
+            if (stillOpen()) {
+                $("#cineProviders").innerHTML = providersInnerHtml(where.list, { note: where.note || "Sem streaming no Brasil no momento", noteUrl: where.noteUrl });
             }
-        } catch (_) { /* opcional */ }
-    }
+        } else if (item.mediaType === "game" && keyIsSet(CONFIG.RAWG_KEY) && item.apiId) {
+            const detail = await rawg(`/games/${item.apiId}`);
+            const stores = await rawgStoreLinks(item.apiId, detail.stores);
+            if (stillOpen()) $("#cineProviders").innerHTML = providersInnerHtml(stores);
+        } else if (item.mediaType === "book" && item.apiId) {
+            const url = `https://books.google.com/books?id=${encodeURIComponent(item.apiId)}`;
+            if (stillOpen()) $("#cineProviders").innerHTML = providersInnerHtml([{ name: "Ver no Google Books", url }]);
+        }
+    } catch (_) { /* opcional */ }
 }
 
 function closeDetails() {
@@ -1638,8 +1749,7 @@ async function loadCommunity(force) {
         state.communityLoaded = true;
         renderCommunity();
     } catch (err) {
-        console.error("[Oráculo] Comunidade:", err);
-        list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><p>Não consegui carregar a Comunidade agora.</p>
+        list.innerHTML = `<div class="empty-state"><i class="fa-solid fa-triangle-exclamation" aria-hidden="true"></i><p>${esc(fsMessage(err, "Não consegui carregar a Comunidade agora."))}</p>
             <button type="button" class="btn-reroll" style="margin-top:12px;flex:none;padding:0 18px" onclick="loadCommunity(true)">Tentar de novo</button></div>`;
     }
 }
@@ -1737,8 +1847,7 @@ async function toggleLike(c, btn) {
     try {
         await ops.updateDoc(ops.doc(window.db, "quests", c.id), { likes: liked ? ops.arrayRemove(uid) : ops.arrayUnion(uid) });
     } catch (err) {
-        console.error(err);
-        showToast("Não consegui registrar a curtida.", "error");
+        showToast(fsMessage(err, "Não consegui registrar a curtida."), "error", 9000);
     }
 }
 
@@ -1747,7 +1856,8 @@ async function adoptCommunityItem(c, btn) {
     btn.disabled = true;
     try {
         await addItem({
-            key: c.key, mediaType: c.mediaType, category: c.category, apiId: c.apiId,
+            key: c.key || `${c.mediaType}:${c.apiId}`, mediaType: c.mediaType || "movie",
+            category: c.category || (MEDIA[c.mediaType] || MEDIA.movie).cat, apiId: c.apiId ?? null,
             title: c.title, image: c.image || "", backdrop: c.backdrop || "", overview: c.overview || "",
             year: c.year || "", status: "pending", rating: 0, review: "", duo: false, likes: [], createdAt: Date.now()
         });
@@ -1809,7 +1919,13 @@ function setupStageEvents() {
             case "trailer": toggleTrailer(el); break;
             case "clear-providers":
                 state.providers.clear();
-                $$(".stream-chip.active").forEach((c) => c.classList.remove("active"));
+                $$(".stream-chip[data-provider].active").forEach((c) => c.classList.remove("active"));
+                saveUiState();
+                invokeOracle();
+                break;
+            case "clear-platforms":
+                state.platforms.clear();
+                $$(".stream-chip[data-platform].active").forEach((c) => c.classList.remove("active"));
                 saveUiState();
                 invokeOracle();
                 break;

@@ -557,7 +557,17 @@ a { color: var(--gilt); text-underline-offset: 3px; }
 .reveal-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 18px; }
 .reveal-providers { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .reveal-providers span { font-size: 0.85rem; color: var(--text-muted); }
-.provider-logo { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; outline: 1px solid rgba(255,255,255,0.18); }
+.provider-logo { width: 36px; height: 36px; border-radius: 9px; object-fit: cover; outline: 1px solid rgba(255,255,255,0.18); display: block; }
+.provider-link { display: inline-flex; border-radius: 9px; transition: transform 0.2s var(--ease); }
+.provider-link:active { transform: scale(0.94); }
+.store-chip {
+    display: inline-flex; align-items: center; gap: 6px;
+    min-height: 34px; padding: 0 12px; border-radius: 999px;
+    background: rgba(15, 18, 48, 0.6); border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--text); font-size: 0.84rem; font-weight: 600; text-decoration: none;
+    transition: border-color 0.2s, color 0.2s;
+}
+.store-chip i { font-size: 0.7em; color: var(--text-muted); }
 
 .btn-trailer {
     background: transparent; border: 1px solid rgba(255,255,255,0.22); color: var(--text);
@@ -912,6 +922,9 @@ a { color: var(--gilt); text-underline-offset: 3px; }
     .btn-secondary-outline:hover { border-color: var(--gilt); }
     .btn-danger-icon:hover { background: var(--danger); color: #fff; }
     .footer-credits a:hover { color: var(--gilt); }
+    .provider-link:hover { transform: translateY(-2px); }
+    .provider-link:hover .provider-logo { outline-color: var(--gilt); }
+    .store-chip:hover { border-color: var(--gilt); color: var(--gilt-bright); }
 }
 
 /* --------------------------------------------------------------------------
